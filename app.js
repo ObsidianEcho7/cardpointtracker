@@ -1,6 +1,5 @@
 const CATEGORIES = [
   { id: "amazon", label: "Amazon" },
-  { id: "american_red_cross", label: "American Red Cross Donations" },
   { id: "department_stores", label: "Department Stores" },
   { id: "dining", label: "Dining / Restaurants" },
   { id: "drugstore", label: "Drugstores" },

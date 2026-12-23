@@ -236,7 +236,6 @@ test("buildCatalogCards keeps expected rewards for curated cards", () => {
   const freedomFlex = byName.get("Chase Freedom Flex");
   assert.ok(freedomFlex);
   assert.deepEqual(freedomFlex.rewards, [
-    { category: "american_red_cross", multiplier: 5 },
     { category: "dining", multiplier: 7 },
     { category: "drugstore", multiplier: 3 },
     { category: "groceries", multiplier: 5 },

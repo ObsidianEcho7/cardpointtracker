@@ -170,7 +170,6 @@
           rewards: {
             dining: 7,
             groceries: 5,
-            american_red_cross: 5,
           },
         },
         "2027-Q1": {
