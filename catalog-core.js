@@ -159,6 +159,14 @@
         other: 2,
       },
     },
+    {
+      name: "Robinhood Gold Card",
+      issuer: "Robinhood",
+      network: "Visa",
+      rewards: {
+        other: 3,
+      },
+    },
   ];
 
   const CATALOG_REFERENCE_SEED = [
@@ -176,6 +184,7 @@
     { name: "U.S. Bank Altitude Go", issuer: "U.S. Bank", network: "Visa" },
     { name: "U.S. Bank Smartly Visa Signature", issuer: "U.S. Bank", network: "Visa" },
     { name: "Fidelity Rewards Visa Signature Card", issuer: "Fidelity", network: "Visa" },
+    { name: "Robinhood Gold Card", issuer: "Robinhood", network: "Visa" },
   ];
 
   const CATALOG_PRODUCT_ALIASES = {

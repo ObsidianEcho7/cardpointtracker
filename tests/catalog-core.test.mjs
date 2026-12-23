@@ -23,6 +23,7 @@ const EXPECTED_CATALOG_NAMES = [
   "Citi Strata",
   "Discover it Cash Back",
   "Fidelity Rewards Visa Signature Card",
+  "Robinhood Gold Card",
   "U.S. Bank Altitude Go",
   "U.S. Bank Smartly Visa Signature",
   "Wells Fargo Autograph",
@@ -96,6 +97,7 @@ test("getCatalogIssuers returns unique sorted issuers", () => {
     "Citi",
     "Discover",
     "Fidelity",
+    "Robinhood",
     "U.S. Bank",
     "Wells Fargo",
   ]);
@@ -299,4 +301,8 @@ test("buildCatalogCards keeps expected rewards for curated cards", () => {
   const fidelityRewardsVisa = byName.get("Fidelity Rewards Visa Signature Card");
   assert.ok(fidelityRewardsVisa);
   assert.deepEqual(fidelityRewardsVisa.rewards, [{ category: "other", multiplier: 2 }]);
+
+  const robinhoodGoldCard = byName.get("Robinhood Gold Card");
+  assert.ok(robinhoodGoldCard);
+  assert.deepEqual(robinhoodGoldCard.rewards, [{ category: "other", multiplier: 3 }]);
 });
