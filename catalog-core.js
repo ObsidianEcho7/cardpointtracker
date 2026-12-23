@@ -227,6 +227,20 @@
         other: 3,
       },
     },
+    {
+      name: "Prime Visa",
+      issuer: "Chase",
+      network: "Visa",
+      notes: "5% Amazon, Whole Foods & Chase Travel requires eligible Prime.",
+      rewards: {
+        amazon: 5,
+        travel_portal: 5,
+        dining: 2,
+        gas: 2,
+        transit: 2,
+        other: 1,
+      },
+    },
   ];
 
   const CATALOG_PRODUCT_ALIASES = {

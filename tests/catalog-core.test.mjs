@@ -23,6 +23,7 @@ const EXPECTED_CATALOG_NAMES = [
   "Citi Strata",
   "Discover it Cash Back",
   "Fidelity Rewards Visa Signature Card",
+  "Prime Visa",
   "Robinhood Gold Card",
   "U.S. Bank Altitude Go",
   "U.S. Bank Smartly Visa Signature",
@@ -320,6 +321,20 @@ test("buildCatalogCards keeps expected rewards for curated cards", () => {
   assert.ok(robinhoodGoldCard);
   assert.deepEqual(robinhoodGoldCard.rewards, [{ category: "other", multiplier: 3 }]);
   assert.match(robinhoodGoldCard.notes || "", /Robinhood Gold/);
+
+  const primeVisa = byName.get("Prime Visa");
+  assert.ok(primeVisa);
+  assert.equal(primeVisa.issuer, "Chase");
+  assert.equal(primeVisa.network, "Visa");
+  assert.deepEqual(primeVisa.rewards, [
+    { category: "amazon", multiplier: 5 },
+    { category: "dining", multiplier: 2 },
+    { category: "gas", multiplier: 2 },
+    { category: "other", multiplier: 1 },
+    { category: "transit", multiplier: 2 },
+    { category: "travel_portal", multiplier: 5 },
+  ]);
+  assert.match(primeVisa.notes || "", /Prime/);
 
   const freedomFlexNote = byName.get("Chase Freedom Flex");
   assert.match(freedomFlexNote?.notes || "", /Rotating 5%/);
