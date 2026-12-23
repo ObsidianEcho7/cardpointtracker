@@ -449,3 +449,42 @@ test("reloaded mixed-wallet normalization preserves ranking parity across storag
     Date.now = originalNow;
   }
 });
+
+test("ranks cards by effective rate when cpp valuation differs", () => {
+  const cards = [
+    {
+      id: "flat-3",
+      name: "Flat Three",
+      rewards: [{ category: "other", multiplier: 3 }],
+    },
+    {
+      id: "chase-points",
+      name: "Points Card",
+      cpp: 1.5,
+      rewards: [{ category: "dining", multiplier: 3 }],
+    },
+    {
+      id: "low-cpp",
+      name: "Haircut Card",
+      cpp: 0.7,
+      rewards: [{ category: "other", multiplier: 3 }],
+    },
+  ];
+
+  const dining = computeComparisonResults(cards, "dining");
+  assert.deepEqual(
+    dining.map((entry) => ({
+      id: entry.card.id,
+      multiplier: entry.multiplier,
+      cpp: entry.cpp,
+      effectiveRate: entry.effectiveRate,
+    })),
+    [
+      { id: "chase-points", multiplier: 3, cpp: 1.5, effectiveRate: 4.5 },
+      { id: "flat-3", multiplier: 3, cpp: 1, effectiveRate: 3 },
+      { id: "low-cpp", multiplier: 3, cpp: 0.7, effectiveRate: 2.1 },
+    ],
+  );
+  assert.equal(comparisonCore.formatEffectiveRate(4.5), "4.5%");
+  assert.equal(comparisonCore.formatEffectiveRate(3), "3%");
+});

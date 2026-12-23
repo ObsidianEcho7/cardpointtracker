@@ -305,4 +305,8 @@ test("buildCatalogCards keeps expected rewards for curated cards", () => {
   const robinhoodGoldCard = byName.get("Robinhood Gold Card");
   assert.ok(robinhoodGoldCard);
   assert.deepEqual(robinhoodGoldCard.rewards, [{ category: "other", multiplier: 3 }]);
+  assert.match(robinhoodGoldCard.notes || "", /Robinhood Gold/);
+
+  const freedomFlexNote = byName.get("Chase Freedom Flex");
+  assert.match(freedomFlexNote?.notes || "", /Q4 2026/);
 });

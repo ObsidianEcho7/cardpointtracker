@@ -436,3 +436,25 @@ test("empty and single-card persisted wallet shapes stay comparison-safe after n
     { category: "other", multiplier: 1 },
   ]);
 });
+
+test("normalizeWalletCard preserves optional notes and non-default cpp", () => {
+  const customWithMeta = normalizeWalletCard({
+    id: "custom-meta",
+    name: "Points Plus",
+    rewards: [{ category: "dining", multiplier: 4 }],
+    notes: "  Cap $500/mo  ",
+    cpp: "1.5",
+  });
+  assert.equal(customWithMeta?.notes, "Cap $500/mo");
+  assert.equal(customWithMeta?.cpp, 1.5);
+
+  const defaultCpp = normalizeWalletCard({
+    id: "custom-default",
+    name: "Plain Card",
+    rewards: [{ category: "other", multiplier: 2 }],
+    notes: "   ",
+    cpp: 1,
+  });
+  assert.equal("notes" in (defaultCpp || {}), false);
+  assert.equal("cpp" in (defaultCpp || {}), false);
+});

@@ -3,9 +3,11 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#11363f" />
+    <meta name="theme-color" content="#edf5ef" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0d171a" media="(prefers-color-scheme: dark)" />
     <link rel="manifest" href="./manifest.webmanifest" />
     <link rel="icon" href="./assets/icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="./assets/apple-touch-icon.png" />
     <link rel="stylesheet" href="./styles.css" />
     <title>Card Reward Tracker</title>
   </head>
@@ -16,109 +18,160 @@
         <p>Pick the best credit card rewards multiplier in seconds.</p>
       </header>
 
-      <section class="panel">
-        <div class="panel-header panel-header-stackable">
-          <div class="panel-heading">
-            <h2>Find Best Card</h2>
-            <p class="panel-intro">Compare your wallet by purchase category.</p>
-          </div>
-        </div>
-        <div class="compare-controls">
-          <label for="categoryPicker">Purchase category</label>
-          <select id="categoryPicker"></select>
-        </div>
-        <div id="result" class="result muted result-empty" aria-live="polite">Add at least one card to compare. Use the Add Card form below to get started.</div>
-        <p id="compareStatus" class="mobile-status" hidden aria-live="polite"></p>
-        <ul id="ranking" class="ranking"></ul>
-      </section>
+      <nav class="tabs" role="tablist" aria-label="App views">
+        <button type="button" role="tab" id="tabCompare" class="tab-btn is-active" aria-selected="true" aria-controls="viewCompare" data-tab="compare">
+          Compare
+        </button>
+        <button type="button" role="tab" id="tabWallet" class="tab-btn" aria-selected="false" aria-controls="viewWallet" data-tab="wallet">
+          Wallet <span id="walletTabCount" class="tab-badge">0</span>
+        </button>
+        <button type="button" role="tab" id="tabAdd" class="tab-btn" aria-selected="false" aria-controls="viewAdd" data-tab="add">
+          Add Card
+        </button>
+      </nav>
 
-      <section class="panel">
-        <div class="panel-header">
-          <h2>Your Cards</h2>
-          <span id="cardCount" class="count">0 cards</span>
-        </div>
-        <ul id="cardList" class="card-list"></ul>
-        <p class="muted wallet-note">Catalog cards are read-only once added. Create custom cards to edit rewards.</p>
-      </section>
-
-      <section class="panel">
-        <div class="panel-header panel-header-stackable">
-          <div class="panel-heading">
-            <h2 id="formTitle">Add Card</h2>
-            <p class="panel-intro" data-form-intro>Build or update a custom card with clear reward categories.</p>
-          </div>
-        </div>
-        <p id="formStatus" class="mobile-status mobile-status-form" hidden aria-live="polite"></p>
-        <form id="cardForm" class="card-form">
-          <div class="fields">
-            <label>
-              Card name
-              <input type="text" id="cardName" required maxlength="50" placeholder="Sapphire Preferred" />
-            </label>
-            <label>
-              Issuer (optional)
-              <input type="text" id="issuer" maxlength="50" placeholder="Chase" />
-            </label>
-            <label>
-              Card network (optional)
-              <input type="text" id="network" maxlength="40" list="cardNetworkSuggestions" placeholder="Visa" />
-            </label>
+      <div id="viewCompare" class="tab-panel" role="tabpanel" aria-labelledby="tabCompare" data-view="compare">
+        <section class="panel">
+          <div class="panel-header panel-header-stackable">
+            <div class="panel-heading">
+              <h2>Find Best Card</h2>
+              <p class="panel-intro">Tap a category or pick from the full list.</p>
+            </div>
           </div>
 
-          <h3>Rewards by category</h3>
-          <div id="rewardRows" class="reward-rows"></div>
+          <div id="quickChips" class="quick-chips" role="group" aria-label="Quick categories"></div>
 
-          <div class="form-actions">
-            <button type="button" id="addRewardRow" class="secondary">Add Category</button>
-            <button type="button" id="cancelEdit" class="secondary" hidden>Cancel Edit</button>
-            <button type="submit" id="saveCardBtn">Save Card</button>
+          <div class="compare-controls">
+            <label for="categoryPicker">All categories</label>
+            <select id="categoryPicker"></select>
           </div>
-        </form>
-      </section>
 
-      <section class="panel">
-        <div class="panel-header">
-          <div class="panel-heading">
-            <h2>Popular Card Catalog</h2>
+          <div id="result" class="result muted result-empty" aria-live="polite">
+            Add at least one card to compare.
+          </div>
+          <div id="emptyCtas" class="empty-ctas" hidden>
+            <button type="button" id="emptyBrowseCatalogBtn">Browse Card Catalog</button>
+            <button type="button" id="emptyAddCustomBtn" class="secondary">Add Custom Card</button>
+          </div>
+          <p id="compareStatus" class="status-note" hidden aria-live="polite"></p>
+          <ul id="ranking" class="ranking"></ul>
+        </section>
+      </div>
+
+      <div id="viewWallet" class="tab-panel" role="tabpanel" aria-labelledby="tabWallet" data-view="wallet" hidden>
+        <section class="panel">
+          <div class="panel-header">
+            <div class="panel-heading">
+              <h2>Your Cards</h2>
+              <p class="panel-intro">Catalog cards stay synced automatically. Customize one to make an editable copy.</p>
+            </div>
+            <span id="cardCount" class="count">0 cards</span>
+          </div>
+          <ul id="cardList" class="card-list"></ul>
+          <div class="backup-bar">
+            <span class="backup-label muted">Local backup (IndexedDB)</span>
+            <div class="backup-actions">
+              <button type="button" id="exportBackupBtn" class="secondary">Export JSON</button>
+              <label class="file-btn secondary" for="importBackupInput">
+                Import JSON
+                <input id="importBackupInput" type="file" accept="application/json,.json" hidden />
+              </label>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <div id="viewAdd" class="tab-panel" role="tabpanel" aria-labelledby="tabAdd" data-view="add" hidden>
+        <section class="panel">
+          <div class="panel-header">
+            <div class="panel-heading">
+              <h2>Popular Card Catalog</h2>
+              <p class="panel-intro">Add curated cards to your wallet in one tap.</p>
+            </div>
             <span id="catalogCount" class="count">0 cards</span>
           </div>
-          <button
-            type="button"
-            id="catalogToggle"
-            class="secondary catalog-toggle"
-            aria-expanded="false"
-            aria-controls="catalogPanel"
-          >
-            Show Catalog
-          </button>
-        </div>
-        <div id="catalogPanel" class="catalog-panel catalog-collapsed" hidden>
-          <p id="catalogStatus" class="mobile-status" hidden aria-live="polite"></p>
-          <div class="catalog-controls">
-            <label for="catalogSearch">Search by card name</label>
-            <input
-              id="catalogSearch"
-              type="search"
-              placeholder="Search catalog (e.g., Sapphire)"
-              autocomplete="off"
-            />
-            <label for="catalogIssuer">Filter by issuer</label>
-            <select id="catalogIssuer">
-              <option value="all">All issuers</option>
-            </select>
+          <div id="catalogPanel" class="catalog-panel">
+            <p id="catalogStatus" class="status-note" hidden aria-live="polite"></p>
+            <div class="catalog-controls">
+              <label for="catalogSearch">Search by card name</label>
+              <input
+                id="catalogSearch"
+                type="search"
+                placeholder="Search catalog (e.g., Robinhood, Chase)"
+                autocomplete="off"
+              />
+              <label for="catalogIssuer">Filter by issuer</label>
+              <select id="catalogIssuer">
+                <option value="all">All issuers</option>
+              </select>
+            </div>
+            <ul id="catalogList" class="catalog-list"></ul>
+            <p class="muted catalog-note">Rotating &amp; capped cards include notes. Last catalog review: Q4 2026.</p>
           </div>
-          <ul id="catalogList" class="catalog-list"></ul>
-          <p class="muted catalog-note">Add catalog cards directly to your wallet to include them in recommendations.</p>
-        </div>
-      </section>
+        </section>
+
+        <section class="panel" id="customFormPanel">
+          <div class="panel-header panel-header-stackable">
+            <div class="panel-heading">
+              <h2 id="formTitle">Add Custom Card</h2>
+              <p class="panel-intro" data-form-intro>Build or update a custom card with clear reward categories.</p>
+            </div>
+          </div>
+          <p id="formStatus" class="status-note status-note-form" hidden aria-live="polite"></p>
+          <form id="cardForm" class="card-form">
+            <div class="fields">
+              <label>
+                Card name
+                <input type="text" id="cardName" required maxlength="60" placeholder="Sapphire Preferred" />
+              </label>
+              <div class="fields-row">
+                <label>
+                  Issuer (optional)
+                  <input type="text" id="issuer" maxlength="50" placeholder="Chase" />
+                </label>
+                <label>
+                  Card network (optional)
+                  <input type="text" id="network" maxlength="40" list="cardNetworkSuggestions" placeholder="Visa" />
+                </label>
+              </div>
+              <div class="fields-row">
+                <label>
+                  Point value in ¢/pt (optional, default 1)
+                  <input type="number" id="cardCpp" min="0.01" max="20" step="any" placeholder="1" />
+                </label>
+                <label>
+                  Notes / spend caps (optional)
+                  <input type="text" id="cardNotes" maxlength="240" placeholder="e.g., 5% up to $1,500/qtr" />
+                </label>
+              </div>
+            </div>
+
+            <h3>Rewards by category</h3>
+            <p id="duplicateWarning" class="inline-warning" hidden role="alert"></p>
+            <div id="rewardRows" class="reward-rows"></div>
+
+            <div class="form-actions">
+              <button type="button" id="addRewardRow" class="secondary">Add Category</button>
+              <button type="button" id="cancelEdit" class="secondary" hidden>Cancel Edit</button>
+              <button type="submit" id="saveCardBtn">Save Card</button>
+            </div>
+          </form>
+        </section>
+      </div>
     </main>
+
+    <div id="toast" class="toast" hidden role="status" aria-live="polite">
+      <span id="toastMessage"></span>
+      <button type="button" id="toastAction" class="toast-action" hidden></button>
+      <button type="button" id="toastDismiss" class="toast-dismiss" aria-label="Dismiss notification">×</button>
+    </div>
 
     <template id="rewardRowTemplate">
       <div class="reward-row">
         <select class="reward-category"></select>
         <label>
           Multiplier
-          <input class="reward-multiplier" type="number" min="1" max="20" step="0.5" required />
+          <input class="reward-multiplier" type="number" min="0.01" max="20" step="any" required />
         </label>
         <button type="button" class="ghost remove-row">Remove</button>
       </div>
@@ -133,6 +186,9 @@
       <option value="UnionPay"></option>
     </datalist>
 
+    <script src="./comparison-core.js" defer></script>
+    <script src="./catalog-core.js" defer></script>
+    <script src="./wallet-core.js" defer></script>
     <script src="./app.js" defer></script>
   </body>
 </html>

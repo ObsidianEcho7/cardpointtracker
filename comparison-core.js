@@ -15,21 +15,42 @@
     return num;
   }
 
+  function getCardCpp(card) {
+    return toFinitePositiveNumber(card?.cpp) || 1;
+  }
+
+  function toEffectiveRate(multiplier, cpp) {
+    return Math.round(multiplier * cpp * 1000) / 1000;
+  }
+
   function formatMultiplier(multiplier) {
     const numeric = toFinitePositiveNumber(multiplier);
     if (!numeric) return "0x";
     return `${numeric.toString()}x`;
   }
 
+  function formatEffectiveRate(rate) {
+    const numeric = toFinitePositiveNumber(rate);
+    if (!numeric) return "0%";
+    return `${numeric.toString()}%`;
+  }
+
   function getScoreForCategory(card, category) {
     const rewards = Array.isArray(card?.rewards) ? card.rewards : [];
     const targetCategory = String(category || "").trim().toLowerCase();
+    const cpp = getCardCpp(card);
 
     const direct = rewards.find((reward) => reward.category === targetCategory);
     if (direct) {
       const multiplier = toFinitePositiveNumber(direct.multiplier);
       if (multiplier) {
-        return { qualifies: true, multiplier, source: "category match" };
+        return {
+          qualifies: true,
+          multiplier,
+          cpp,
+          effectiveRate: toEffectiveRate(multiplier, cpp),
+          source: "category match",
+        };
       }
     }
 
@@ -37,16 +58,28 @@
     if (fallback) {
       const multiplier = toFinitePositiveNumber(fallback.multiplier);
       if (multiplier) {
-        return { qualifies: true, multiplier, source: "other fallback" };
+        return {
+          qualifies: true,
+          multiplier,
+          cpp,
+          effectiveRate: toEffectiveRate(multiplier, cpp),
+          source: "other fallback",
+        };
       }
     }
 
-    return { qualifies: false, multiplier: null, source: "no match" };
+    return {
+      qualifies: false,
+      multiplier: null,
+      cpp,
+      effectiveRate: null,
+      source: "no match",
+    };
   }
 
   function compareByScoreThenName(left, right) {
-    if (left.multiplier !== right.multiplier) {
-      return right.multiplier - left.multiplier;
+    if (left.effectiveRate !== right.effectiveRate) {
+      return right.effectiveRate - left.effectiveRate;
     }
 
     const leftName = (left.card?.name || "").toLowerCase();
@@ -68,6 +101,8 @@
         return {
           card,
           multiplier: score.multiplier,
+          cpp: score.cpp,
+          effectiveRate: score.effectiveRate,
           source: score.source,
           qualifies: score.qualifies,
         };
@@ -77,7 +112,9 @@
   }
 
   return {
+    getCardCpp,
     formatMultiplier,
+    formatEffectiveRate,
     getScoreForCategory,
     computeComparisonResults,
   };

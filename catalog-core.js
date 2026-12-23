@@ -24,6 +24,7 @@
       name: "Blue Cash Preferred",
       issuer: "American Express",
       network: "American Express",
+      notes: "6% groceries up to $6,000/yr, then 1%.",
       rewards: {
         groceries: 6,
         streaming: 6,
@@ -36,6 +37,7 @@
       name: "Blue Cash Everyday",
       issuer: "American Express",
       network: "American Express",
+      notes: "3% groceries, gas & online retail up to $6,000/yr each.",
       rewards: {
         groceries: 3,
         online_retail: 3,
@@ -103,6 +105,7 @@
       name: "Discover it Cash Back",
       issuer: "Discover",
       network: "Discover",
+      notes: "Q4 2026 rotating 5% (up to $1,500/qtr, activation required).",
       rewards: {
         dining: 5,
         entertainment: 5,
@@ -135,6 +138,7 @@
       name: "Chase Freedom Flex",
       issuer: "Chase",
       network: "Mastercard",
+      notes: "Q4 2026 rotating 5% (up to $1,500/qtr, activation required); 7% dining stacks Q4 bonus.",
       rewards: {
         dining: 7,
         drugstore: 3,
@@ -163,28 +167,11 @@
       name: "Robinhood Gold Card",
       issuer: "Robinhood",
       network: "Visa",
+      notes: "Requires Robinhood Gold ($50/yr). Redeem to brokerage for full 1¢/pt (statement credit is 0.7¢/pt).",
       rewards: {
         other: 3,
       },
     },
-  ];
-
-  const CATALOG_REFERENCE_SEED = [
-    { name: "Chase Freedom Unlimited", issuer: "Chase", network: "Visa" },
-    { name: "Chase Freedom Flex", issuer: "Chase", network: "Mastercard" },
-    { name: "Blue Cash Preferred", issuer: "American Express", network: "Amex" },
-    { name: "Blue Cash Everyday", issuer: "American Express", network: "Amex" },
-    { name: "Capital One Venture X", issuer: "Capital One", network: "Visa" },
-    { name: "Capital One Savor", issuer: "Capital One", network: "Mastercard" },
-    { name: "Capital One Quicksilver", issuer: "Capital One", network: "Visa" },
-    { name: "Citi Double Cash", issuer: "Citi", network: "Mastercard" },
-    { name: "Citi Strata", issuer: "Citi", network: "Mastercard" },
-    { name: "Wells Fargo Autograph", issuer: "Wells Fargo", network: "Visa" },
-    { name: "Discover it Cash Back", issuer: "Discover", network: "Discover" },
-    { name: "U.S. Bank Altitude Go", issuer: "U.S. Bank", network: "Visa" },
-    { name: "U.S. Bank Smartly Visa Signature", issuer: "U.S. Bank", network: "Visa" },
-    { name: "Fidelity Rewards Visa Signature Card", issuer: "Fidelity", network: "Visa" },
-    { name: "Robinhood Gold Card", issuer: "Robinhood", network: "Visa" },
   ];
 
   const CATALOG_PRODUCT_ALIASES = {
@@ -193,7 +180,6 @@
     "capital one|quicksilver rewards": "capital one quicksilver",
   };
 
-  const CATALOG_REFERENCE_REWARD_OVERRIDES = {};
   function slugify(value) {
     return String(value || "")
       .trim()
@@ -217,13 +203,6 @@
     const rawKey = `${issuer}|${name}`;
     const aliasedName = CATALOG_PRODUCT_ALIASES[rawKey] || name;
     return `${issuer}|${aliasedName}`;
-  }
-
-  function getReferenceRewardOverride(card) {
-    const issuer = String(card?.issuer || "").trim().toLowerCase();
-    const name = String(card?.name || "").trim().toLowerCase();
-    const key = `${issuer}|${name}`;
-    return CATALOG_REFERENCE_REWARD_OVERRIDES[key];
   }
 
   function normalizeRewardEntries(rewardsInput) {
@@ -252,24 +231,30 @@
     const name = String(card?.name || "").trim();
     const issuer = String(card?.issuer || "Unknown").trim() || "Unknown";
     const network = String(card?.network || "").trim();
+    const notes = String(card?.notes || "").trim();
     const idSeed = card?.id || `${issuer}-${name || `card-${index + 1}`}`;
     const id = slugify(idSeed) || `catalog-card-${index + 1}`;
-    const rewardsInput = card?.rewards || getReferenceRewardOverride(card);
-    const rewards = normalizeRewardEntries(rewardsInput);
+    const rewards = normalizeRewardEntries(card?.rewards);
 
-    return {
+    const normalized = {
       id,
       name: name || `Card ${index + 1}`,
       issuer,
       network,
       rewards,
     };
+
+    if (notes) {
+      normalized.notes = notes;
+    }
+
+    return normalized;
   }
 
   function buildCatalogCards(seedCards) {
     const sourceCards = Array.isArray(seedCards)
       ? seedCards
-      : [...CATALOG_SEED, ...CATALOG_REFERENCE_SEED];
+      : CATALOG_SEED;
 
     const byProduct = new Map();
     sourceCards.forEach((card, index) => {
@@ -327,6 +312,5 @@
     normalizeRewardEntries,
     getCatalogIssuers,
     filterCatalogCards,
-    CATALOG_REFERENCE_SEED,
   };
 });

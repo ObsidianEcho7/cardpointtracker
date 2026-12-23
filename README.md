@@ -1,37 +1,36 @@
-# Card Reward Tracker (PWA MVP)
+# Card Reward Tracker (PWA)
 
 Local-first progressive web app for tracking credit card category multipliers and quickly finding the best card for a purchase type.
 
 ## Features
 
-- Save cards on-device using `IndexedDB` (no login required)
-- Add multipliers by category per card
-- Instant ranking by selected category
-- Installable as a PWA
-- Offline-capable app shell with a service worker
+- **Compare** — 1-tap quick category chips plus an alphabetical category picker and ranked results
+- **Wallet** — save cards on-device using `IndexedDB` (no login required), edit custom cards, or clone any catalog card to customize it
+- **Catalog** — search and filter curated cards with rotating/spend-cap notes
+- **Points valuation** — optional cents-per-point (`¢/pt`) setting on custom cards to compare effective `%` back
+- **Undo & Backup** — undo accidental deletes and export/import your wallet as JSON
+- **Offline PWA** — installable with SVG + PNG icons, automatic light/dark mode, and non-disruptive service worker update prompts
 
 ## Run locally
 
-Because service workers require `http://` (or `https://`) origin, run a local server:
+Because service workers require an `http://` (or `https://`) origin, run a local server:
 
 ```bash
 python3 -m http.server 8080
 ```
 
-Then open [http://localhost:8080](http://localhost:8080).
+Then open `http://localhost:8080`. All asset paths are relative (`./`), so the app works at both domain root (`/`) and subpaths.
 
-Deployment note: this app currently uses root-absolute asset paths, so host it at domain root (`/`) unless paths are updated.
+## Run tests
 
-## Data model (current)
+```bash
+node --test tests/*.test.mjs
+```
 
-- Card name
-- Optional issuer
-- Optional card network (Visa, Mastercard, etc.)
-- Reward multipliers by category
+## Data model
 
-## Next steps
-
-- Edit existing cards
-- Category notes (rotating quarters, caps, or spend limits)
-- Optional cloud sync with auth (Supabase/Firebase)
-- Backup/export and import JSON
+- Card name, optional issuer, optional network
+- Reward multipliers by category (supports decimals like `1.5`, `2.1`, `3.3`)
+- Optional `cpp` (cents per point, default `1`)
+- Optional `notes` (rotating quarters, activation requirements, spend caps)
+- Origin metadata (`catalog` vs `custom`) so catalog cards stay synced with updates while custom cards remain editable

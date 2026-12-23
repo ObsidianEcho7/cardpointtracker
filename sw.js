@@ -1,4 +1,4 @@
-const CACHE_NAME = "cardtracker-v28";
+const CACHE_NAME = "cardtracker-v29";
 const INDEX_FALLBACK = "./index.html";
 const APP_SHELL = [
   "./",
@@ -10,6 +10,9 @@ const APP_SHELL = [
   "./wallet-core.js",
   "./manifest.webmanifest",
   "./assets/icon.svg",
+  "./assets/icon-192.png",
+  "./assets/icon-512.png",
+  "./assets/apple-touch-icon.png",
 ];
 const NETWORK_FIRST_DESTINATIONS = new Set(["script", "style", "worker"]);
 
@@ -26,7 +29,6 @@ self.addEventListener("install", (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME).then((cache) => cache.addAll(APP_SHELL)),
   );
-  self.skipWaiting();
 });
 
 self.addEventListener("message", (event) => {

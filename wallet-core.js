@@ -144,6 +144,33 @@
     return originType === ORIGIN_CUSTOM || originType === ORIGIN_CATALOG;
   }
 
+  function normalizeCpp(value) {
+    const num = Number(value);
+    if (!Number.isFinite(num) || num <= 0) {
+      return null;
+    }
+    return Math.round(num * 1000) / 1000;
+  }
+
+  function normalizeNotes(value) {
+    const text = String(value || "").trim();
+    return text ? text.slice(0, 240) : "";
+  }
+
+  function applyOptionalCardMeta(target, source) {
+    const notes = normalizeNotes(source?.notes);
+    if (notes) {
+      target.notes = notes;
+    }
+
+    const cpp = normalizeCpp(source?.cpp);
+    if (cpp && cpp !== 1) {
+      target.cpp = cpp;
+    }
+
+    return target;
+  }
+
   function createCatalogWalletCard(catalogCard, timestamp) {
     const catalogCardId = String(catalogCard?.id || "").trim();
     if (!catalogCardId) {
@@ -152,7 +179,7 @@
 
     const now = normalizeTimestamp(timestamp, new Date().toISOString());
 
-    return {
+    return applyOptionalCardMeta({
       id: toCatalogWalletId(catalogCardId),
       name: sanitizeText(catalogCard?.name, "Unnamed Card"),
       issuer: sanitizeText(catalogCard?.issuer, "Unknown"),
@@ -166,7 +193,7 @@
         catalogCardId,
       },
       catalogCardId,
-    };
+    }, catalogCard);
   }
 
   function normalizeWalletCard(card, timestamp) {
@@ -187,7 +214,7 @@
       const safeCatalogCardId = catalogCardId || String(card.id || "").replace(/^catalog-/, "");
       if (!safeCatalogCardId) return null;
 
-      return {
+      return applyOptionalCardMeta({
         id: sanitizeText(card.id, toCatalogWalletId(safeCatalogCardId)),
         name: sanitizeText(card.name, "Unnamed Card"),
         issuer: sanitizeText(card.issuer, "Unknown"),
@@ -201,10 +228,10 @@
           catalogCardId: safeCatalogCardId,
         },
         catalogCardId: safeCatalogCardId,
-      };
+      }, card);
     }
 
-    return {
+    return applyOptionalCardMeta({
       id: sanitizeText(card.id, buildDeterministicCustomId(card, rewards)),
       name: sanitizeText(card.name, "Unnamed Card"),
       issuer: sanitizeText(card.issuer, "Unknown"),
@@ -216,7 +243,7 @@
       origin: {
         type: ORIGIN_CUSTOM,
       },
-    };
+    }, card);
   }
 
   function normalizeWalletCards(cards) {
