@@ -13,6 +13,7 @@ const CATEGORIES = [
   { id: "streaming", label: "Streaming Services" },
   { id: "transit", label: "Transit" },
   { id: "travel", label: "Travel" },
+  { id: "travel_portal", label: "Travel Portal" },
   { id: "utilities", label: "Utilities" },
   { id: "wholesale_clubs", label: "Wholesale Clubs" },
   { id: "other", label: "Everything Else" },

@@ -213,6 +213,7 @@ test("buildCatalogCards keeps expected rewards for curated cards", () => {
   assert.deepEqual(ventureX.rewards, [
     { category: "other", multiplier: 2 },
     { category: "travel", multiplier: 2 },
+    { category: "travel_portal", multiplier: 10 },
   ]);
 
   const savor = byName.get("Capital One Savor");
@@ -223,6 +224,7 @@ test("buildCatalogCards keeps expected rewards for curated cards", () => {
     { category: "groceries", multiplier: 3 },
     { category: "other", multiplier: 1 },
     { category: "streaming", multiplier: 3 },
+    { category: "travel_portal", multiplier: 5 },
   ]);
 
   const freedomUnlimited = byName.get("Chase Freedom Unlimited");
@@ -231,6 +233,7 @@ test("buildCatalogCards keeps expected rewards for curated cards", () => {
     { category: "dining", multiplier: 3 },
     { category: "drugstore", multiplier: 3 },
     { category: "other", multiplier: 1.5 },
+    { category: "travel_portal", multiplier: 5 },
   ]);
 
   const freedomFlex = byName.get("Chase Freedom Flex");
@@ -240,11 +243,15 @@ test("buildCatalogCards keeps expected rewards for curated cards", () => {
     { category: "drugstore", multiplier: 3 },
     { category: "groceries", multiplier: 5 },
     { category: "other", multiplier: 1 },
+    { category: "travel_portal", multiplier: 5 },
   ]);
 
   const doubleCash = byName.get("Citi Double Cash");
   assert.ok(doubleCash);
-  assert.deepEqual(doubleCash.rewards, [{ category: "other", multiplier: 2 }]);
+  assert.deepEqual(doubleCash.rewards, [
+    { category: "other", multiplier: 2 },
+    { category: "travel_portal", multiplier: 5 },
+  ]);
 
   const strata = byName.get("Citi Strata");
   assert.ok(strata);
@@ -256,6 +263,7 @@ test("buildCatalogCards keeps expected rewards for curated cards", () => {
     { category: "other", multiplier: 1 },
     { category: "streaming", multiplier: 3 },
     { category: "transit", multiplier: 3 },
+    { category: "travel_portal", multiplier: 5 },
   ]);
   assert.match(strata.notes || "", /Self-Select/);
 
@@ -299,7 +307,10 @@ test("buildCatalogCards keeps expected rewards for curated cards", () => {
 
   const quicksilver = byName.get("Capital One Quicksilver");
   assert.ok(quicksilver);
-  assert.deepEqual(quicksilver.rewards, [{ category: "other", multiplier: 1.5 }]);
+  assert.deepEqual(quicksilver.rewards, [
+    { category: "other", multiplier: 1.5 },
+    { category: "travel_portal", multiplier: 5 },
+  ]);
 
   const fidelityRewardsVisa = byName.get("Fidelity Rewards Visa Signature Card");
   assert.ok(fidelityRewardsVisa);
@@ -346,6 +357,7 @@ test("resolves rotating categories by quarter, activation state, and unscheduled
     { category: "groceries", multiplier: 5 },
     { category: "other", multiplier: 1 },
     { category: "streaming", multiplier: 5 },
+    { category: "travel_portal", multiplier: 5 },
   ]);
 
   const flexQ2 = resolveCardForQuarter(flexQ1, { quarter: "2027-Q2", activated: true });
@@ -357,6 +369,7 @@ test("resolves rotating categories by quarter, activation state, and unscheduled
     { category: "gas", multiplier: 5 },
     { category: "other", multiplier: 1 },
     { category: "transit", multiplier: 5 },
+    { category: "travel_portal", multiplier: 5 },
   ]);
 
   const flexInactive = resolveCardForQuarter(flexQ1, { quarter: "2027-Q1", activated: false });
@@ -365,6 +378,7 @@ test("resolves rotating categories by quarter, activation state, and unscheduled
     { category: "dining", multiplier: 3 },
     { category: "drugstore", multiplier: 3 },
     { category: "other", multiplier: 1 },
+    { category: "travel_portal", multiplier: 5 },
   ]);
 
   const discoverUnscheduled = resolveCardForQuarter(discoverQ1, { quarter: "2028-Q1", activated: true });

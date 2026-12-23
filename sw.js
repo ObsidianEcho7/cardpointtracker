@@ -1,4 +1,4 @@
-const CACHE_NAME = "cardtracker-v32";
+const CACHE_NAME = "cardtracker-v33";
 const INDEX_FALLBACK = "./index.html";
 const APP_SHELL = [
   "./",
