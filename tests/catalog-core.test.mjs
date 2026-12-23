@@ -255,8 +255,10 @@ test("buildCatalogCards keeps expected rewards for curated cards", () => {
     { category: "gas", multiplier: 3 },
     { category: "groceries", multiplier: 3 },
     { category: "other", multiplier: 1 },
+    { category: "streaming", multiplier: 3 },
     { category: "transit", multiplier: 3 },
   ]);
+  assert.match(strata.notes || "", /Self-Select/);
 
   const discoverItCashBack = byName.get("Discover it Cash Back");
   assert.ok(discoverItCashBack);
@@ -277,6 +279,7 @@ test("buildCatalogCards keeps expected rewards for curated cards", () => {
     { category: "other", multiplier: 1 },
     { category: "streaming", multiplier: 2 },
   ]);
+  assert.match(altitudeGo.notes || "", /\$2,000\/qtr/);
 
   const autograph = byName.get("Wells Fargo Autograph");
   assert.ok(autograph);
@@ -293,6 +296,7 @@ test("buildCatalogCards keeps expected rewards for curated cards", () => {
   const usBankSmartly = byName.get("U.S. Bank Smartly Visa Signature");
   assert.ok(usBankSmartly);
   assert.deepEqual(usBankSmartly.rewards, [{ category: "other", multiplier: 2 }]);
+  assert.match(usBankSmartly.notes || "", /up to 4%/);
 
   const quicksilver = byName.get("Capital One Quicksilver");
   assert.ok(quicksilver);

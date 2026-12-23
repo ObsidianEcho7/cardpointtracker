@@ -78,12 +78,14 @@
       name: "Citi Strata",
       issuer: "Citi",
       network: "Mastercard",
+      notes: "3x streaming is default Self-Select (switch quarterly).",
       rewards: {
         dining: 2,
         groceries: 3,
         gas: 3,
         ev_charging: 3,
         transit: 3,
+        streaming: 3,
         other: 1,
       },
     },
@@ -132,6 +134,7 @@
       name: "U.S. Bank Altitude Go",
       issuer: "U.S. Bank",
       network: "Visa",
+      notes: "4x dining capped at $2,000/qtr.",
       rewards: {
         dining: 4,
         groceries: 2,
@@ -145,6 +148,7 @@
       name: "U.S. Bank Smartly Visa Signature",
       issuer: "U.S. Bank",
       network: "Visa",
+      notes: "Base 2% (up to 4% with qualifying balances).",
       rewards: {
         other: 2,
       },
