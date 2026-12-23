@@ -157,6 +157,28 @@
     return text ? text.slice(0, 240) : "";
   }
 
+  function normalizeRotatingSchedules(rawSchedules) {
+    if (!rawSchedules || typeof rawSchedules !== "object") {
+      return null;
+    }
+
+    const normalized = {};
+    Object.entries(rawSchedules).forEach(([rawKey, entry]) => {
+      const key = String(rawKey || "").trim().toUpperCase();
+      if (!/^\d{4}-Q[1-4]$/.test(key)) return;
+      const rewards = normalizeRewardEntries(entry?.rewards || entry);
+      if (rewards.length === 0) return;
+      const schedule = { rewards };
+      const cap = String(entry?.cap || "").trim();
+      const note = String(entry?.note || "").trim();
+      if (cap) schedule.cap = cap;
+      if (note) schedule.note = note;
+      normalized[key] = schedule;
+    });
+
+    return Object.keys(normalized).length > 0 ? normalized : null;
+  }
+
   function applyOptionalCardMeta(target, source) {
     const notes = normalizeNotes(source?.notes);
     if (notes) {
@@ -166,6 +188,15 @@
     const cpp = normalizeCpp(source?.cpp);
     if (cpp && cpp !== 1) {
       target.cpp = cpp;
+    }
+
+    const rotatingRewards = normalizeRotatingSchedules(source?.rotatingRewards);
+    if (rotatingRewards) {
+      target.rotatingRewards = rotatingRewards;
+      const baseRewards = normalizeRewardEntries(source?.baseRewards || source?.rewards);
+      if (baseRewards.length > 0) {
+        target.baseRewards = baseRewards;
+      }
     }
 
     return target;

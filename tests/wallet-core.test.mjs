@@ -458,3 +458,35 @@ test("normalizeWalletCard preserves optional notes and non-default cpp", () => {
   assert.equal("notes" in (defaultCpp || {}), false);
   assert.equal("cpp" in (defaultCpp || {}), false);
 });
+
+test("wallet-core preserves rotatingRewards and baseRewards", () => {
+  const walletCard = createCatalogWalletCard(
+    {
+      id: "discover-it-cash-back",
+      name: "Discover it Cash Back",
+      issuer: "Discover",
+      network: "Discover",
+      rewards: [{ category: "other", multiplier: 1 }],
+      baseRewards: [{ category: "other", multiplier: 1 }],
+      rotatingRewards: {
+        "2027-Q1": {
+          cap: "$1,500/qtr",
+          rewards: { groceries: 5, home_improvement: 5 },
+        },
+      },
+    },
+    "2026-12-22T12:00:00.000Z",
+  );
+
+  assert.deepEqual(walletCard.baseRewards, [{ category: "other", multiplier: 1 }]);
+  assert.deepEqual(walletCard.rotatingRewards["2027-Q1"].rewards, [
+    { category: "groceries", multiplier: 5 },
+    { category: "home_improvement", multiplier: 5 },
+  ]);
+
+  const reloaded = normalizeWalletCard(walletCard);
+  assert.deepEqual(reloaded?.rotatingRewards["2027-Q1"].rewards, [
+    { category: "groceries", multiplier: 5 },
+    { category: "home_improvement", multiplier: 5 },
+  ]);
+});

@@ -105,12 +105,27 @@
       name: "Discover it Cash Back",
       issuer: "Discover",
       network: "Discover",
-      notes: "Q4 2026 rotating 5% (up to $1,500/qtr, activation required).",
+      notes: "Rotating 5% categories (up to $1,500/qtr, activation required).",
       rewards: {
-        dining: 5,
-        entertainment: 5,
-        utilities: 5,
         other: 1,
+      },
+      rotatingRewards: {
+        "2026-Q4": {
+          cap: "$1,500/qtr",
+          rewards: {
+            dining: 5,
+            entertainment: 5,
+            utilities: 5,
+          },
+        },
+        "2027-Q1": {
+          cap: "$1,500/qtr",
+          rewards: {
+            groceries: 5,
+            home_improvement: 5,
+            department_stores: 5,
+          },
+        },
       },
     },
     {
@@ -138,13 +153,38 @@
       name: "Chase Freedom Flex",
       issuer: "Chase",
       network: "Mastercard",
-      notes: "Q4 2026 rotating 5% (up to $1,500/qtr, activation required); 7% dining stacks Q4 bonus.",
+      notes: "Rotating 5% categories (up to $1,500/qtr, activation required). Always 3% dining & drugstores.",
       rewards: {
-        dining: 7,
+        dining: 3,
         drugstore: 3,
-        groceries: 5,
-        american_red_cross: 5,
         other: 1,
+      },
+      rotatingRewards: {
+        "2026-Q4": {
+          cap: "$1,500/qtr",
+          note: "7% dining stacks Q4 bonus with 3% base.",
+          rewards: {
+            dining: 7,
+            groceries: 5,
+            american_red_cross: 5,
+          },
+        },
+        "2027-Q1": {
+          cap: "$1,500/qtr",
+          rewards: {
+            groceries: 5,
+            streaming: 5,
+          },
+        },
+        "2027-Q2": {
+          cap: "$1,500/qtr",
+          rewards: {
+            gas: 5,
+            ev_charging: 5,
+            transit: 5,
+            entertainment: 5,
+          },
+        },
       },
     },
     {
@@ -227,38 +267,147 @@
       .sort((left, right) => left.category.localeCompare(right.category));
   }
 
-  function normalizeCatalogCard(card, index) {
+  function getQuarterKey(dateInput) {
+    if (typeof dateInput === "string" && /^\d{4}-Q[1-4]$/i.test(dateInput.trim())) {
+      return dateInput.trim().toUpperCase();
+    }
+
+    const date = dateInput instanceof Date
+      ? dateInput
+      : (dateInput ? new Date(dateInput) : new Date());
+    if (Number.isNaN(date.getTime())) {
+      const now = new Date();
+      return `${now.getFullYear()}-Q${Math.floor(now.getMonth() / 3) + 1}`;
+    }
+
+    const year = date.getFullYear();
+    const quarter = Math.floor(date.getMonth() / 3) + 1;
+    return `${year}-Q${quarter}`;
+  }
+
+  function formatQuarterLabel(quarterKey) {
+    const match = /^(\d{4})-Q([1-4])$/i.exec(String(quarterKey || "").trim());
+    if (!match) return String(quarterKey || "");
+    return `Q${match[2]} ${match[1]}`;
+  }
+
+  function mergeRewardEntries(baseRewards, bonusRewards) {
+    return normalizeRewardEntries([
+      ...(Array.isArray(baseRewards) ? baseRewards : []),
+      ...(Array.isArray(bonusRewards) ? bonusRewards : []),
+    ]);
+  }
+
+  function normalizeRotatingRewards(rawSchedules) {
+    if (!rawSchedules || typeof rawSchedules !== "object") {
+      return null;
+    }
+
+    const normalized = {};
+    Object.entries(rawSchedules).forEach(([rawKey, entry]) => {
+      const key = getQuarterKey(rawKey);
+      if (!/^\d{4}-Q[1-4]$/.test(rawKey.trim().toUpperCase())) return;
+      const rewards = normalizeRewardEntries(entry?.rewards || entry);
+      if (rewards.length === 0) return;
+
+      const schedule = { rewards };
+      const cap = String(entry?.cap || "").trim();
+      const note = String(entry?.note || "").trim();
+      if (cap) schedule.cap = cap;
+      if (note) schedule.note = note;
+      normalized[key] = schedule;
+    });
+
+    return Object.keys(normalized).length > 0 ? normalized : null;
+  }
+
+  function resolveCardForQuarter(card, options = {}) {
+    if (!card || typeof card !== "object") return card;
+
+    const rotatingRewards = normalizeRotatingRewards(card.rotatingRewards);
+    const baseRewards = normalizeRewardEntries(card.baseRewards || card.rewards);
+    if (!rotatingRewards) {
+      return card;
+    }
+
+    const quarterKey = getQuarterKey(options?.quarter || options?.date);
+    const activated = options?.activated !== false;
+    const schedule = rotatingRewards[quarterKey] || null;
+    const rewards = schedule && activated
+      ? mergeRewardEntries(baseRewards, schedule.rewards)
+      : baseRewards;
+
+    const rotatingStatus = !schedule
+      ? "unscheduled"
+      : (activated ? "active" : "inactive");
+
+    return {
+      ...card,
+      rewards,
+      baseRewards,
+      rotatingRewards,
+      activeQuarter: quarterKey,
+      rotatingStatus,
+      rotatingCap: schedule?.cap || "",
+      rotatingNote: schedule?.note || "",
+      rotatingCategories: schedule ? schedule.rewards.map((entry) => entry.category) : [],
+    };
+  }
+
+  function getAvailableQuarters(cards, currentQuarterInput) {
+    const currentQuarter = getQuarterKey(currentQuarterInput);
+    const keys = new Set([currentQuarter]);
+    (Array.isArray(cards) ? cards : []).forEach((card) => {
+      const schedules = card?.rotatingRewards;
+      if (!schedules || typeof schedules !== "object") return;
+      Object.keys(schedules).forEach((key) => {
+        if (/^\d{4}-Q[1-4]$/.test(key)) {
+          keys.add(key);
+        }
+      });
+    });
+    return Array.from(keys).sort((left, right) => left.localeCompare(right));
+  }
+
+  function normalizeCatalogCard(card, index, options = {}) {
     const name = String(card?.name || "").trim();
     const issuer = String(card?.issuer || "Unknown").trim() || "Unknown";
     const network = String(card?.network || "").trim();
     const notes = String(card?.notes || "").trim();
     const idSeed = card?.id || `${issuer}-${name || `card-${index + 1}`}`;
     const id = slugify(idSeed) || `catalog-card-${index + 1}`;
-    const rewards = normalizeRewardEntries(card?.rewards);
+    const baseRewards = normalizeRewardEntries(card?.baseRewards || card?.rewards);
+    const rotatingRewards = normalizeRotatingRewards(card?.rotatingRewards);
 
     const normalized = {
       id,
       name: name || `Card ${index + 1}`,
       issuer,
       network,
-      rewards,
+      rewards: baseRewards,
     };
 
     if (notes) {
       normalized.notes = notes;
     }
 
+    if (rotatingRewards) {
+      normalized.baseRewards = baseRewards;
+      normalized.rotatingRewards = rotatingRewards;
+      return resolveCardForQuarter(normalized, options);
+    }
+
     return normalized;
   }
 
-  function buildCatalogCards(seedCards) {
+  function buildCatalogCards(seedCards, options = {}) {
     const sourceCards = Array.isArray(seedCards)
       ? seedCards
       : CATALOG_SEED;
 
     const byProduct = new Map();
     sourceCards.forEach((card, index) => {
-      const normalized = normalizeCatalogCard(card, index);
+      const normalized = normalizeCatalogCard(card, index, options);
       const productKey = toCatalogProductKey(normalized);
       const existing = byProduct.get(productKey);
       if (!existing) {
@@ -270,7 +419,6 @@
         byProduct.set(productKey, normalized);
         return;
       }
-
     });
 
     return Array.from(byProduct.values());
@@ -310,6 +458,12 @@
     buildCatalogCards,
     normalizeCatalogCard,
     normalizeRewardEntries,
+    normalizeRotatingRewards,
+    mergeRewardEntries,
+    getQuarterKey,
+    formatQuarterLabel,
+    getAvailableQuarters,
+    resolveCardForQuarter,
     getCatalogIssuers,
     filterCatalogCards,
   };

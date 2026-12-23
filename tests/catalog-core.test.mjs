@@ -186,7 +186,7 @@ test("buildCatalogCards collapses known near-duplicate product aliases", () => {
 });
 
 test("buildCatalogCards keeps expected rewards for curated cards", () => {
-  const cards = buildCatalogCards();
+  const cards = buildCatalogCards(undefined, { quarter: "2026-Q4" });
   const byName = new Map(cards.map((card) => [card.name, card]));
 
   const blueCashPreferred = byName.get("Blue Cash Preferred");
@@ -308,5 +308,66 @@ test("buildCatalogCards keeps expected rewards for curated cards", () => {
   assert.match(robinhoodGoldCard.notes || "", /Robinhood Gold/);
 
   const freedomFlexNote = byName.get("Chase Freedom Flex");
-  assert.match(freedomFlexNote?.notes || "", /Q4 2026/);
+  assert.match(freedomFlexNote?.notes || "", /Rotating 5%/);
+});
+
+test("resolves rotating categories by quarter, activation state, and unscheduled fallback", () => {
+  const {
+    getQuarterKey,
+    formatQuarterLabel,
+    getAvailableQuarters,
+    resolveCardForQuarter,
+  } = catalogCore;
+
+  assert.equal(getQuarterKey(new Date(2026, 11, 22)), "2026-Q4");
+  assert.equal(getQuarterKey(new Date(2027, 0, 1)), "2027-Q1");
+  assert.equal(formatQuarterLabel("2027-Q1"), "Q1 2027");
+
+  const q1Cards = buildCatalogCards(undefined, { quarter: "2027-Q1" });
+  const q1ByName = new Map(q1Cards.map((card) => [card.name, card]));
+
+  const discoverQ1 = q1ByName.get("Discover it Cash Back");
+  assert.equal(discoverQ1?.rotatingStatus, "active");
+  assert.deepEqual(discoverQ1?.rewards, [
+    { category: "department_stores", multiplier: 5 },
+    { category: "groceries", multiplier: 5 },
+    { category: "home_improvement", multiplier: 5 },
+    { category: "other", multiplier: 1 },
+  ]);
+
+  const flexQ1 = q1ByName.get("Chase Freedom Flex");
+  assert.equal(flexQ1?.rotatingStatus, "active");
+  assert.deepEqual(flexQ1?.rewards, [
+    { category: "dining", multiplier: 3 },
+    { category: "drugstore", multiplier: 3 },
+    { category: "groceries", multiplier: 5 },
+    { category: "other", multiplier: 1 },
+    { category: "streaming", multiplier: 5 },
+  ]);
+
+  const flexQ2 = resolveCardForQuarter(flexQ1, { quarter: "2027-Q2", activated: true });
+  assert.deepEqual(flexQ2.rewards, [
+    { category: "dining", multiplier: 3 },
+    { category: "drugstore", multiplier: 3 },
+    { category: "entertainment", multiplier: 5 },
+    { category: "ev_charging", multiplier: 5 },
+    { category: "gas", multiplier: 5 },
+    { category: "other", multiplier: 1 },
+    { category: "transit", multiplier: 5 },
+  ]);
+
+  const flexInactive = resolveCardForQuarter(flexQ1, { quarter: "2027-Q1", activated: false });
+  assert.equal(flexInactive.rotatingStatus, "inactive");
+  assert.deepEqual(flexInactive.rewards, [
+    { category: "dining", multiplier: 3 },
+    { category: "drugstore", multiplier: 3 },
+    { category: "other", multiplier: 1 },
+  ]);
+
+  const discoverUnscheduled = resolveCardForQuarter(discoverQ1, { quarter: "2028-Q1", activated: true });
+  assert.equal(discoverUnscheduled.rotatingStatus, "unscheduled");
+  assert.deepEqual(discoverUnscheduled.rewards, [{ category: "other", multiplier: 1 }]);
+
+  const available = getAvailableQuarters(q1Cards, "2026-Q4");
+  assert.deepEqual(available, ["2026-Q4", "2027-Q1", "2027-Q2"]);
 });

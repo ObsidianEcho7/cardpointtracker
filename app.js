@@ -1,6 +1,7 @@
 const CATEGORIES = [
   { id: "amazon", label: "Amazon" },
   { id: "american_red_cross", label: "American Red Cross Donations" },
+  { id: "department_stores", label: "Department Stores" },
   { id: "dining", label: "Dining / Restaurants" },
   { id: "drugstore", label: "Drugstores" },
   { id: "entertainment", label: "Entertainment" },
@@ -30,6 +31,7 @@ const QUICK_CATEGORIES = [
 const DB_NAME = "cardtracker-db";
 const DB_VERSION = 1;
 const STORE_CARDS = "cards";
+const ACTIVATION_STORAGE_KEY = "cardtracker-rotating-activation";
 const CATALOG_FEEDBACK_MS = 1800;
 const TOAST_DEFAULT_MS = 4000;
 const TOAST_UNDO_MS = 6500;
@@ -47,12 +49,16 @@ const state = {
   isRankingExpanded: false,
   pendingDeletedCard: null,
   waitingWorker: null,
+  currentQuarter: "",
+  activeQuarter: "",
+  rotatingActivation: {},
 };
 
 const els = {
   tabButtons: Array.from(document.querySelectorAll("[data-tab]")),
   tabPanels: Array.from(document.querySelectorAll("[data-view]")),
   walletTabCount: document.getElementById("walletTabCount"),
+  quarterPicker: document.getElementById("quarterPicker"),
   quickChips: document.getElementById("quickChips"),
   categoryPicker: document.getElementById("categoryPicker"),
   result: document.getElementById("result"),
@@ -126,17 +132,102 @@ async function init() {
   dbPromise = openDb();
   const storedCards = await readCards();
   const normalizedCards = walletCore.normalizeWalletCards(storedCards);
-  state.catalogCards = catalogCore.buildCatalogCards();
+  state.currentQuarter = catalogCore.getQuarterKey();
+  state.activeQuarter = state.currentQuarter;
+  state.rotatingActivation = loadRotatingActivation();
+  state.catalogCards = catalogCore.buildCatalogCards(undefined, { quarter: state.activeQuarter });
   const hydratedCards = syncCatalogWalletCards(normalizedCards, state.catalogCards);
   if (walletCardsNeedPersistenceMigration(storedCards, hydratedCards)) {
     await replaceCards(hydratedCards);
   }
   state.cards = hydratedCards;
+  populateQuarterPicker();
   populateCatalogIssuerOptions();
   resetForm();
   render();
   setActiveTab("compare", { focus: false });
   registerServiceWorker();
+}
+
+function loadRotatingActivation() {
+  try {
+    const raw = localStorage.getItem(ACTIVATION_STORAGE_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+function saveRotatingActivation() {
+  try {
+    localStorage.setItem(ACTIVATION_STORAGE_KEY, JSON.stringify(state.rotatingActivation));
+  } catch {
+    // Ignore storage quota/privacy failures
+  }
+}
+
+function getActivationKey(card, quarterKey) {
+  const identity = walletCore.getCatalogCardId(card) || card?.id || "";
+  return `${identity}|${quarterKey}`;
+}
+
+function isQuarterActivated(card, quarterKey) {
+  const key = getActivationKey(card, quarterKey);
+  return state.rotatingActivation[key] !== false;
+}
+
+function toggleQuarterActivation(cardId) {
+  const card = state.cards.find((entry) => entry.id === cardId);
+  if (!card || !card.rotatingRewards) return;
+  const quarterKey = state.activeQuarter || state.currentQuarter;
+  const key = getActivationKey(card, quarterKey);
+  const nextActivated = !isQuarterActivated(card, quarterKey);
+  state.rotatingActivation[key] = nextActivated;
+  saveRotatingActivation();
+  renderWalletMutationViews();
+  const label = catalogCore.formatQuarterLabel(quarterKey);
+  showToast(
+    nextActivated
+      ? `${card.name} activated for ${label}.`
+      : `${card.name} marked inactive for ${label} (showing base rates).`,
+  );
+}
+
+function populateQuarterPicker() {
+  if (!els.quarterPicker) return;
+  const quarters = catalogCore.getAvailableQuarters(
+    [...state.catalogCards, ...state.cards],
+    state.currentQuarter,
+  );
+  els.quarterPicker.innerHTML = quarters
+    .map((key) => {
+      const label = catalogCore.formatQuarterLabel(key);
+      const suffix = key === state.currentQuarter
+        ? " (Current)"
+        : (key > state.currentQuarter ? " (Preview)" : "");
+      return `<option value="${escapeHtml(key)}">${escapeHtml(label + suffix)}</option>`;
+    })
+    .join("");
+  els.quarterPicker.value = state.activeQuarter;
+}
+
+function resolveForActiveQuarter(card) {
+  if (!card || !card.rotatingRewards) return card;
+  const quarterKey = state.activeQuarter || state.currentQuarter;
+  return catalogCore.resolveCardForQuarter(card, {
+    quarter: quarterKey,
+    activated: isQuarterActivated(card, quarterKey),
+  });
+}
+
+function resolveCatalogForActiveQuarter(card) {
+  if (!card || !card.rotatingRewards) return card;
+  return catalogCore.resolveCardForQuarter(card, {
+    quarter: state.activeQuarter || state.currentQuarter,
+    activated: true,
+  });
 }
 
 function wireEvents() {
@@ -169,6 +260,14 @@ function wireEvents() {
     setActiveTab("add");
     els.customFormPanel?.scrollIntoView({ behavior: "smooth", block: "start" });
     els.cardName?.focus();
+  });
+
+  els.quarterPicker?.addEventListener("change", (event) => {
+    const nextQuarter = event.target.value;
+    if (!nextQuarter) return;
+    state.activeQuarter = nextQuarter;
+    state.isRankingExpanded = false;
+    render();
   });
 
   els.quickChips?.addEventListener("click", (event) => {
@@ -247,6 +346,13 @@ function wireEvents() {
 
   els.cardList.addEventListener("click", async (event) => {
     if (!(event.target instanceof Element)) return;
+
+    const toggleButton = event.target.closest("[data-toggle-activation-id]");
+    const toggleId = toggleButton?.getAttribute("data-toggle-activation-id");
+    if (toggleId) {
+      toggleQuarterActivation(toggleId);
+      return;
+    }
 
     const customizeButton = event.target.closest("[data-customize-id]");
     const customizeId = customizeButton?.getAttribute("data-customize-id");
@@ -572,23 +678,30 @@ function renderCards() {
   const html = state.cards
     .slice()
     .sort((a, b) => a.name.localeCompare(b.name))
-    .map((card) => {
+    .map((rawCard) => {
+      const card = resolveForActiveQuarter(rawCard);
       const originType = walletCore.getWalletOriginType(card);
       const canEdit = walletCore.canEditWalletCard(card);
-      const tags = card.rewards.map((reward) => formatRewardTag(reward)).join("");
+      const rotatingSet = new Set(card.rotatingCategories || []);
+      const tags = card.rewards
+        .map((reward) => formatRewardTag(reward, card.rotatingStatus === "active" && rotatingSet.has(reward.category)))
+        .join("");
       const sourceLabel = originType === walletCore.ORIGIN_CATALOG ? "Catalog" : "Custom";
       const sourceBadge = `<span class="card-source-badge card-source-${escapeHtml(originType)}">${sourceLabel}</span>`;
       const cpp = comparisonCore.getCardCpp(card);
       const cppBadge = cpp !== 1
         ? `<span class="cpp-badge">${escapeHtml(String(cpp))}¢/pt</span>`
         : "";
+      const rotatingBadge = buildRotatingBadge(card);
       const safeId = escapeHtml(card.id);
       const safeName = escapeHtml(card.name);
+      const activationToggle = buildActivationToggle(card, safeId, safeName);
       const primaryAction = canEdit
         ? `<button type="button" class="secondary" data-edit-id="${safeId}" aria-label="Edit ${safeName}">Edit</button>`
         : `<button type="button" class="secondary" data-customize-id="${safeId}" aria-label="Customize ${safeName}">Customize</button>`;
-      const noteMarkup = card.notes
-        ? `<p class="card-note">${escapeHtml(card.notes)}</p>`
+      const noteText = formatCardNoteText(card);
+      const noteMarkup = noteText
+        ? `<p class="card-note">${escapeHtml(noteText)}</p>`
         : "";
       return `
         <li class="card-item card-source-${escapeHtml(originType)} ${canEdit ? "" : "is-readonly"}">
@@ -598,10 +711,12 @@ function renderCards() {
               <div class="issuer-line">
                 <div class="issuer">${escapeHtml(formatIssuerAndNetwork(card, "No issuer"))}</div>
                 ${sourceBadge}
+                ${rotatingBadge}
                 ${cppBadge}
               </div>
             </div>
             <div class="card-actions">
+              ${activationToggle}
               ${primaryAction}
               <button type="button" class="ghost" data-delete-id="${safeId}" aria-label="Delete ${safeName}">Delete</button>
             </div>
@@ -639,9 +754,14 @@ function renderCatalog() {
   setStatusNote(els.catalogStatus, state.catalogStatusMessage, "success");
 
   const html = filtered
-    .map((card) => {
+    .map((rawCard) => {
+      const card = resolveCatalogForActiveQuarter(rawCard);
       const hasRewards = Array.isArray(card.rewards) && card.rewards.length > 0;
-      const tags = card.rewards.map((reward) => formatRewardTag(reward)).join("");
+      const rotatingSet = new Set(card.rotatingCategories || []);
+      const tags = card.rewards
+        .map((reward) => formatRewardTag(reward, card.rotatingStatus === "active" && rotatingSet.has(reward.category)))
+        .join("");
+      const rotatingBadge = buildRotatingBadge(card);
       const isAdded = walletCore.catalogCardAlreadyInWallet(state.cards, card.id);
       const addButtonLabel = isAdded
         ? "Added"
@@ -656,8 +776,9 @@ function renderCatalog() {
       const feedbackMarkup = feedback
         ? `<p class="catalog-feedback is-${escapeHtml(feedback.type || "info")}">${escapeHtml(feedback.message)}</p>`
         : "";
-      const noteMarkup = card.notes
-        ? `<p class="card-note">${escapeHtml(card.notes)}</p>`
+      const noteText = formatCardNoteText(card);
+      const noteMarkup = noteText
+        ? `<p class="card-note">${escapeHtml(noteText)}</p>`
         : "";
       const rewardsMarkup = hasRewards
         ? `<div class="tags">${tags}</div>`
@@ -667,7 +788,10 @@ function renderCatalog() {
           <div class="card-header">
             <div>
               <div class="card-title">${escapeHtml(card.name)}</div>
-              <div class="issuer">${escapeHtml(formatIssuerAndNetwork(card, "Unknown"))}</div>
+              <div class="issuer-line">
+                <div class="issuer">${escapeHtml(formatIssuerAndNetwork(card, "Unknown"))}</div>
+                ${rotatingBadge}
+              </div>
             </div>
             <div class="catalog-actions">
               <button ${addButtonAttrs}>${addButtonLabel}</button>
@@ -686,7 +810,7 @@ function renderCatalog() {
 
 function renderComparison() {
   const category = els.categoryPicker.value || "other";
-  const comparisonCards = walletCore.normalizeWalletCards(state.cards);
+  const comparisonCards = walletCore.normalizeWalletCards(state.cards).map(resolveForActiveQuarter);
   const scored = comparisonCore.computeComparisonResults(comparisonCards, category);
   const rankingOverflow = els.rankingOverflow;
   els.result.classList.remove("result-callout", "result-empty");
@@ -772,14 +896,17 @@ function renderComparison() {
         : (showEffectiveRate
           ? comparisonCore.formatEffectiveRate(entry.effectiveRate)
           : comparisonCore.formatMultiplier(entry.multiplier));
-      const noteLine = entry.card.notes
-        ? `<p class="ranking-note">${escapeHtml(entry.card.notes)}</p>`
+      const rotatingBadge = buildRotatingBadge(entry.card);
+      const noteText = formatCardNoteText(entry.card);
+      const noteLine = noteText
+        ? `<p class="ranking-note">${escapeHtml(noteText)}</p>`
         : "";
       return `
       <li class="${idx === 0 ? "best" : ""}">
         <div>
           <strong>${idx + 1}. ${escapeHtml(entry.card.name)}</strong>
           <span class="ranking-meta"> — ${escapeHtml(rateDisplay)} (${escapeHtml(entry.source)})</span>
+          ${rotatingBadge ? ` ${rotatingBadge}` : ""}
         </div>
         ${noteLine}
       </li>`;
@@ -787,9 +914,45 @@ function renderComparison() {
     .join("");
 }
 
-function formatRewardTag(reward) {
+function buildRotatingBadge(card) {
+  if (!card?.rotatingRewards || !card.rotatingStatus) return "";
+  const label = catalogCore.formatQuarterLabel(card.activeQuarter || state.activeQuarter);
+  if (card.rotatingStatus === "active") {
+    return `<span class="rotating-badge">↻ ${escapeHtml(label)}</span>`;
+  }
+  if (card.rotatingStatus === "inactive") {
+    return `<span class="rotating-badge is-inactive">${escapeHtml(label)} Off</span>`;
+  }
+  return `<span class="rotating-badge is-unscheduled">${escapeHtml(label)} Needs update</span>`;
+}
+
+function buildActivationToggle(card, safeId, safeName) {
+  if (!card?.rotatingRewards || card.rotatingStatus === "unscheduled") return "";
+  const label = catalogCore.formatQuarterLabel(card.activeQuarter || state.activeQuarter);
+  const isActive = card.rotatingStatus === "active";
+  const btnLabel = isActive ? `Active ${label}` : `Activate ${label}`;
+  const cls = isActive ? "activation-toggle" : "activation-toggle is-inactive";
+  return `<button type="button" class="${cls}" data-toggle-activation-id="${safeId}" aria-pressed="${isActive}" aria-label="${escapeHtml(isActive ? `Mark ${label} inactive for ${card.name}` : `Activate ${label} for ${card.name}`)}">${escapeHtml(btnLabel)}</button>`;
+}
+
+function formatCardNoteText(card) {
+  const parts = [];
+  if (card?.notes) parts.push(card.notes);
+  if (card?.rotatingStatus === "active" && card.rotatingNote) {
+    parts.push(card.rotatingNote);
+  } else if (card?.rotatingStatus === "inactive") {
+    parts.push(`Not activated for ${catalogCore.formatQuarterLabel(card.activeQuarter)}; showing base rewards.`);
+  } else if (card?.rotatingStatus === "unscheduled") {
+    parts.push(`No rotating schedule saved for ${catalogCore.formatQuarterLabel(card.activeQuarter)} yet; showing base rewards.`);
+  }
+  return parts.join(" ");
+}
+
+function formatRewardTag(reward, isRotating = false) {
   const label = CATEGORIES.find((cat) => cat.id === reward.category)?.label || reward.category;
-  return `<span class="tag">${escapeHtml(label)}: ${escapeHtml(comparisonCore.formatMultiplier(reward.multiplier))}</span>`;
+  const cls = isRotating ? "tag tag-rotating" : "tag";
+  const prefix = isRotating ? "↻ " : "";
+  return `<span class="${cls}">${prefix}${escapeHtml(label)}: ${escapeHtml(comparisonCore.formatMultiplier(reward.multiplier))}</span>`;
 }
 
 function formatIssuerAndNetwork(card, fallback) {
@@ -1066,6 +1229,8 @@ function syncCatalogWalletCards(cards, catalogCards) {
       rewards: Array.isArray(catalogCard.rewards) && catalogCard.rewards.length > 0
         ? catalogCard.rewards
         : card.rewards,
+      baseRewards: catalogCard.baseRewards,
+      rotatingRewards: catalogCard.rotatingRewards,
       createdAt: card.createdAt,
       updatedAt: card.updatedAt,
       originType: card.originType,

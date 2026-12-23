@@ -606,6 +606,65 @@ button.ghost {
   line-height: 1.35;
 }
 
+.quarter-picker {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.84rem;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.quarter-picker select {
+  width: auto;
+  padding: 0.42rem 0.62rem;
+  font-size: 0.84rem;
+  font-weight: 600;
+}
+
+.rotating-badge {
+  display: inline-block;
+  border-radius: 999px;
+  border: 1px solid var(--accent-border);
+  background: var(--surface-tint);
+  color: var(--accent);
+  font-size: 0.7rem;
+  font-weight: 650;
+  letter-spacing: 0.02em;
+  padding: 0.12rem 0.46rem;
+  text-transform: uppercase;
+}
+
+.rotating-badge.is-inactive {
+  border-color: var(--warning-border);
+  background: var(--warning-bg);
+  color: var(--warning-text);
+}
+
+.rotating-badge.is-unscheduled {
+  border-color: var(--border);
+  background: var(--surface-subtle);
+  color: var(--muted);
+}
+
+.tag.tag-rotating {
+  border-color: var(--warning-border);
+  background: var(--warning-bg);
+  color: var(--warning-text);
+}
+
+.card-actions .activation-toggle {
+  background: var(--surface-tint);
+  color: var(--accent);
+  border: 1px solid var(--accent-border);
+}
+
+.card-actions .activation-toggle.is-inactive {
+  background: var(--warning-bg);
+  color: var(--warning-text);
+  border-color: var(--warning-border);
+}
+
 .tag.tag-muted {
   border-color: var(--border);
   background: var(--surface-subtle);
